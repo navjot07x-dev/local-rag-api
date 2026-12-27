@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local RAG Document Q&amp;A</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--ok); }
+    .dot.err { background: var(--err); }
+    .grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+    }
+    input[type="file"], select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.9rem;
+    }
+    textarea { resize: vertical; min-height: 84px; }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--err);
+      padding: 4px 8px;
+      font-size: 0.8rem;
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: rgba(239, 68, 68, 0.15); }
+    .doc-list {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .doc-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      word-break: break-all;
+    }
+    .meta { color: var(--muted); font-size: 0.8rem; }
+    .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+    .answer-box {
+      margin-top: 16px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      white-space: pre-wrap;
+    }
+    .sources { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .source-card {
+      background: var(--bg);
+      border-left: 3px solid var(--accent);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+    .source-head {
+      display: flex;
+      justify-content: space-between;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 4px;
+      font-size: 0.8rem;
+    }
+    .status { margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Local Document Q&amp;A (RAG)</h1>
+        <div class="subtitle">ChromaDB local vectors + Ollama &bull; 100% offline &bull; <a href="/docs" target="_blank">API Docs (/docs)</a></div>
+      </div>
+      <div class="badge" id="ollamaBadge">
+        <span class="dot" id="ollamaDot"></span>
+        <span id="ollamaText">Checking Ollama...</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Upload Documents</h2>
+        <input type="file" id="fileInput" accept=".pdf,.txt,.md" />
+        <div class="row">
+          <button id="uploadBtn" onclick="uploadFile()">Upload &amp; Index</button>
+        </div>
+        <div class="status" id="uploadStatus">Supported: PDF, TXT, MD (max 25 MB)</div>
+
+        <h2 style="margin-top:22px;">Indexed Files</h2>
+        <ul class="doc-list" id="docList">
+          <li class="meta">Loading...</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>2. Ask a Question</h2>
+        <textarea id="questionInput" placeholder="e.g., Summarize the key takeaways from my uploaded notes..."></textarea>
+        <div class="row">
+          <select id="modelSelect" style="max-width: 260px;"></select>
+          <select id="filterSelect" style="max-width: 220px;">
+            <option value="">All documents</option>
+          </select>
+          <select id="topKSelect" style="max-width: 110px;" title="Number of chunks to retrieve">
+            <option value="4">Top 4</option>
+            <option value="8" selected>Top 8</option>
+            <option value="12">Top 12</option>
+          </select>
+          <button id="askBtn" onclick="askQuestion()">Ask AI</button>
+        </div>
+        <div class="status" id="askStatus"></div>
+
+        <div id="resultArea" style="display:none;">
+          <div class="answer-box" id="answerText"></div>
+          <div class="meta" style="margin-top:14px;">Retrieved Sources (Top Matching Chunks)</div>
+          <div class="sources" id="sourcesList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function refreshHealthAndDocs() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        const dot = document.getElementById('ollamaDot');
+        const text = document.getElementById('ollamaText');
+        const modelSelect = document.getElementById('modelSelect');
+
+        if (data.ollama.online) {
+          dot.className = 'dot ok';
+          text.textContent = `Ollama online (${data.ollama.models.length} models)`;
+          modelSelect.innerHTML = '';
+          const models = data.ollama.models.length ? data.ollama.models : [data.default_model];
+          models.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = m;
+            if (m === data.default_model) opt.selected = true;
+            modelSelect.appendChild(opt);
+          });
+        } else {
+          dot.className = 'dot err';
+          text.textContent = 'Ollama offline';
+        }
+      } catch (e) {
+        document.getElementById('ollamaText').textContent = 'API error';
+      }
+
+      const dRes = await fetch('/documents');
+      const dData = await dRes.json();
+      const list = document.getElementById('docList');
+      const filter = document.getElementById('filterSelect');
+      list.innerHTML = '';
+      filter.innerHTML = '<option value="">All documents</option>';
+
+      if (!dData.documents.length) {
+        list.innerHTML = '<li class="meta">No documents indexed yet.</li>';
+        return;
+      }
+
+      dData.documents.forEach(doc => {
+        const li = document.createElement('li');
+        li.className = 'doc-item';
+        li.innerHTML = `<div><div>${doc.filename}</div><div class="meta">${doc.chunks} chunks</div></div>
+          <button class="btn-ghost" onclick="deleteDoc('${encodeURIComponent(doc.filename)}')">Delete</button>`;
+        list.appendChild(li);
+
+        const opt = document.createElement('option');
+        opt.value = doc.filename;
+        opt.textContent = doc.filename;
+        filter.appendChild(opt);
+      });
+    }
+
+    async function uploadFile() {
+      const input = document.getElementById('fileInput');
+      const status = document.getElementById('uploadStatus');
+      const btn = document.getElementById('uploadBtn');
+      if (!input.files.length) {
+        status.textContent = 'Please choose a PDF, TXT, or MD file first.';
+        return;
+      }
+      const form = new FormData();
+      form.append('file', input.files[0]);
+      btn.disabled = true;
+      status.textContent = 'Extracting text, chunking, and generating local embeddings...';
+      try {
+        const res = await fetch('/upload', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+        status.textContent = `Indexed ${data.filename}: ${data.pages_with_text} page(s), ${data.chunks_created} chunk(s).`;
+        input.value = '';
+        await refreshHealthAndDocs();
+      } catch (e) {
+        status.textContent = `Error: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteDoc(encodedName) {
+      await fetch(`/documents/${encodedName}`, { method: 'DELETE' });
+      await refreshHealthAndDocs();
+    }
+
+    async function askQuestion() {
+      const question = document.getElementById('questionInput').value.trim();
+      const model = document.getElementById('modelSelect').value || null;
+      const source_filter = document.getElementById('filterSelect').value || null;
+      const status = document.getElementById('askStatus');
+      const btn = document.getElementById('askBtn');
+      const area = document.getElementById('resultArea');
+
+      if (!question) {
+        status.textContent = 'Type a question first.';
+        return;
+      }
+
+      btn.disabled = true;
+      status.textContent = 'Searching ChromaDB and asking local LLM...';
+      area.style.display = 'none';
+
+      const top_k = parseInt(document.getElementById('topKSelect').value, 10) || 8;
+      try {
+        const res = await fetch('/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question, top_k, model, source_filter }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Request failed');
+
+        document.getElementById('answerText').textContent = data.answer;
+        const srcList = document.getElementById('sourcesList');
+        srcList.innerHTML = '';
+        (data.sources || []).forEach((s, idx) => {
+          const div = document.createElement('div');
+          div.className = 'source-card';
+          div.innerHTML = `<div class="source-head">
+              <span>[Source ${idx + 1}] ${s.source} &bull; Page ${s.page}</span>
+              <span>Sim: ${s.similarity} | KW: ${s.keyword_score ?? 0}</span>
+            </div>
+            <div>${s.text.replace(/</g, '&lt;')}</div>`;
+          srcList.appendChild(div);
+        });
+        area.style.display = 'block';
+        status.textContent = `Answered using ${data.model}.`;
+      } catch (e) {
+        status.textContent = `Error: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    refreshHealthAndDocs();
+  </script>
+</body>
+</html>

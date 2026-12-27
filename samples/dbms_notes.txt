@@ -1,0 +1,17 @@
+DBMS Quick Revision Notes (BCA Semester)
+
+1. Normalization
+Normalization is the process of organizing data in a database to reduce redundancy (duplicate data) and avoid insertion, update, and deletion anomalies.
+- 1NF (First Normal Form): Every column must hold atomic (indivisible) values, and there should be no repeating groups.
+- 2NF (Second Normal Form): Must be in 1NF and have no partial dependency (every non-key attribute must depend on the entire primary key).
+- 3NF (Third Normal Form): Must be in 2NF and have no transitive dependency (non-key attributes must not depend on other non-key attributes).
+
+2. ACID Properties of Transactions
+Every reliable database transaction guarantees four properties:
+- Atomicity: All operations succeed together, or none take effect (all-or-nothing).
+- Consistency: A transaction moves the database from one valid state to another.
+- Isolation: Concurrent transactions do not interfere with each other's intermediate states.
+- Durability: Once committed, changes survive power failures or system crashes.
+
+3. Indexing
+A database index is a data structure (commonly a B-Tree or hash table) that speeds up SELECT queries by avoiding full table scans. However, indexes consume extra disk space and slightly slow down INSERT, UPDATE, and DELETE operations because the index must also be updated.
